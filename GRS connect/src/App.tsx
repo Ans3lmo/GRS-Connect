@@ -1,9 +1,8 @@
-import { useState } from 'react'
-import './App.css'
+import { useState, useEffect} from 'react'
 
 function App() {
   
-    const [horarios, setHorarios] = useState([])
+   const [horarios, setHorarios] = useState<Horario[]>([])
 
   useEffect(() => {
     async function buscaHorarios() {
@@ -12,7 +11,7 @@ function App() {
         if (!resposta.ok) throw new Error("Erro ao consultar a agenda")
         const dados = await resposta.json()
         // console.log(dados)  
-        setFilmes(dados)
+        setHorarios(dados)
       } catch (erro) {
         alert("Erro ao carregar os dados. Verifique start do servidor")
         console.log(`Erro: ${erro.message}`)

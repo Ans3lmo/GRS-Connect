@@ -6,19 +6,20 @@ import { RouterProvider } from "react-router/dom"
 import './index.css'
 
 import App from './App.tsx'
-import Horarios from './Horarios.tsx'
-import Servicos from './Servicos.tsx'
+import Horarios from './components/Horarios.tsx'
+import Servicos from './components/Servicos.tsx'
+import Titulo from './components/Titulo.tsx'
 import Pesquisa from './Pesquisa.tsx'
 
 const router = createBrowserRouter([
   { path: "/", element: <App /> },
-  { path: "Horarios", element: <Horarios /> },
-  { path: "Servicos", element: <Servicos />},
-  { path: "Pesquisa", element: <Pesquisa />},
-]);
+  { path: "/horarios", element: <Horarios /> },
+  { path: "/servicos", element: <Servicos /> },
+  { path: "/pesquisa", element: <Pesquisa /> },
+])
 
-createRoot(document.getElementById('root')).render(
+createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <RouterProvider router={router} />,
+    <RouterProvider router={router} />
   </StrictMode>,
 )

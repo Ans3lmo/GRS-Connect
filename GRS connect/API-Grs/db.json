@@ -157,5 +157,6 @@
       "comentario": "Corte de qualidade, ótimo espaço",
       "avaliacao": 5
     }
-  ]
+  ],
+  "$schema": "./node_modules/json-server/schema.json"
 }

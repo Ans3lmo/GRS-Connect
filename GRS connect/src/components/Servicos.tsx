@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import Swal from "sweetalert2";
+import { FaStar } from "react-icons/fa";
 
 type Servico = {
   id: string;
@@ -9,6 +10,14 @@ type Servico = {
   preco: number;
   duracao: number;
   imagem: string;
+};
+
+type Interacao = {
+  id: string;
+  servicoId: string;
+  cliente: string;
+  comentario: string;
+  avaliacao: number;
 };
 
 function Servicos() {
@@ -21,12 +30,34 @@ function Servicos() {
   const [duracao, setDuracao] = useState("");
   const [imagem, setImagem] = useState("");
   const [pesquisa, setPesquisa] = useState("");
+  const [interacoes, setInteracoes] = useState<Interacao[]>([]);
+  const [servicoSelecionado, setServicoSelecionado] = useState<string | null>(
+    null,
+  );
+  const [cliente, setCliente] = useState("");
+  const [comentario, setComentario] = useState("");
+  const [avaliacao, setAvaliacao] = useState(0);
+
+  const [favoritos, setFavoritos] = useState<string[]>(() => {
+    const favoritosSalvos = localStorage.getItem("favoritosGRS");
+    return favoritosSalvos ? JSON.parse(favoritosSalvos) : [];
+  });
 
   useEffect(() => {
     fetch("http://localhost:3000/servicos")
       .then((resposta) => resposta.json())
       .then((dados) => setServicos(dados));
   }, []);
+
+  useEffect(() => {
+    fetch("http://localhost:3000/interacoes")
+      .then((resposta) => resposta.json())
+      .then((dados) => setInteracoes(dados));
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem("favoritosGRS", JSON.stringify(favoritos));
+  }, [favoritos]);
 
   async function cadastrarServico() {
     if (
@@ -122,10 +153,97 @@ function Servicos() {
     }
   }
 
+  function alternarFavorito(id: string) {
+    if (favoritos.includes(id)) {
+      setFavoritos(favoritos.filter((favorito) => favorito !== id));
+    } else {
+      setFavoritos([...favoritos, id]);
+    }
+  }
+
+  const servicosFiltrados = servicos
+    .filter(
+      (servico) =>
+        servico.nome.toLowerCase().includes(pesquisa.toLowerCase()) ||
+        servico.grupo.toLowerCase().includes(pesquisa.toLowerCase()) ||
+        servico.descricao.toLowerCase().includes(pesquisa.toLowerCase()),
+    )
+    .sort(
+      (a, b) =>
+        Number(favoritos.includes(b.id)) - Number(favoritos.includes(a.id)),
+    );
+
+  async function cadastrarInteracao(servicoId: string) {
+    if (
+      !cliente.trim() ||
+      !comentario.trim() ||
+      avaliacao < 1 ||
+      avaliacao > 5
+    ) {
+      Swal.fire({
+        title: "Campos obrigatórios!",
+        text: "Informe seu nome, comentário e avaliação.",
+        icon: "warning",
+        background: "#111111",
+        color: "#FFFFFF",
+        confirmButtonColor: "#7F1D1D",
+      });
+
+      return;
+    }
+
+    const novaInteracao = {
+      servicoId: servicoId,
+      cliente: cliente.trim(),
+      comentario: comentario.trim(),
+      avaliacao: avaliacao,
+    };
+
+    try {
+      const resposta = await fetch("http://localhost:3000/interacoes", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(novaInteracao),
+      });
+
+      if (!resposta.ok) {
+        throw new Error("Erro ao cadastrar avaliação");
+      }
+
+      const interacaoCadastrada = await resposta.json();
+
+      setInteracoes((anteriores) => [...anteriores, interacaoCadastrada]);
+
+      setCliente("");
+      setComentario("");
+      setAvaliacao(0);
+
+      Swal.fire({
+        title: "Avaliação enviada!",
+        text: "Obrigado por compartilhar sua experiência.",
+        icon: "success",
+        background: "#111111",
+        color: "#FFFFFF",
+        confirmButtonColor: "#7F1D1D",
+      });
+    } catch {
+      Swal.fire({
+        title: "Erro ao enviar!",
+        text: "Não foi possível registrar sua avaliação.",
+        icon: "error",
+        background: "#111111",
+        color: "#FFFFFF",
+        confirmButtonColor: "#7F1D1D",
+      });
+    }
+  }
+
   return (
     <div className="min-h-screen bg-[#111111] px-6 py-10 text-white">
       <div className="mx-auto max-w-6xl">
-        <h1 className="tex-3xl mb-5 font-serif text-center lg:text-4xl">
+        <h1 className="text-3xl mb-5 font-serif text-center lg:text-4xl">
           Nossos Serviços:
         </h1>
         <div className="mb-6 flex justify-end">
@@ -139,11 +257,20 @@ function Servicos() {
         </div>
 
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {servicos.map((servico) => (
+          {servicosFiltrados.map((servico) => (
             <div
               key={servico.id}
-              className="overflow-hidden rounded-xl border border-[#7F1D1D]/60 bg-[#1C1C1C] transition hover:-translate-y-1"
+              className="relative overflow-hidden rounded-xl border border-[#7F1D1D]/60 bg-[#1C1C1C] transition hover:-translate-y-1"
             >
+              <FaStar
+                title="Favoritar serviço"
+                onClick={() => alternarFavorito(servico.id)}
+                className={`absolute right-3 top-3 z-10 cursor-pointer text-2xl transition hover:scale-110 ${
+                  favoritos.includes(servico.id)
+                    ? "text-yellow-500"
+                    : "text-gray-100"
+                }`}
+              />
               <img
                 src={servico.imagem}
                 alt={servico.nome}
@@ -182,10 +309,121 @@ function Servicos() {
                     {servico.duracao} min
                   </span>
                 </div>
+
+                <button
+                  onClick={() => {
+                    setServicoSelecionado(
+                      servicoSelecionado === servico.id ? null : servico.id,
+                    );
+                    setCliente("");
+                    setComentario("");
+                    setAvaliacao(0);
+                  }}
+                  className="mt-4 w-full rounded-lg bg-[#7F1D1D] py-2 text-sm font-semibold text-white transition hover:bg-red-800"
+                >
+                  {servicoSelecionado === servico.id
+                    ? "Fechar avaliações"
+                    : "Ver avaliações"}
+                </button>
+                {servicoSelecionado === servico.id && (
+                  <div className="mt-4 border-t border-[#7F1D1D]/50 pt-4">
+                    <h3 className="mb-4 text-center font-serif text-lg">
+                      Avaliações dos clientes
+                    </h3>
+
+                    {!interacoes.some(
+                      (interacao) => interacao.servicoId === servico.id,
+                    ) && (
+                      <p className="mb-4 text-center text-sm text-gray-400">
+                        Este serviço ainda não possui avaliações.
+                      </p>
+                    )}
+
+                    {interacoes
+                      .filter((interacao) => interacao.servicoId === servico.id)
+                      .map((interacao) => (
+                        <div
+                          key={interacao.id}
+                          className="mb-3 rounded-lg bg-[#111111] p-3"
+                        >
+                          <p className="font-semibold">{interacao.cliente}</p>
+
+                          <div className="my-2 flex gap-1">
+                            {[1, 2, 3, 4, 5].map((estrela) => (
+                              <FaStar
+                                key={estrela}
+                                className={
+                                  estrela <= interacao.avaliacao
+                                    ? "text-yellow-400"
+                                    : "text-gray-600"
+                                }
+                              />
+                            ))}
+                          </div>
+
+                          <p className="text-sm text-gray-300">
+                            {interacao.comentario}
+                          </p>
+                        </div>
+                      ))}
+                    <div className="mt-4 border-t border-[#7F1D1D]/50 pt-4">
+                      <h3 className="mb-4 text-center font-serif text-lg">
+                        Deixe sua avaliação
+                      </h3>
+
+                      <input
+                        type="text"
+                        value={cliente}
+                        onChange={(evento) => setCliente(evento.target.value)}
+                        placeholder="Seu nome"
+                        className="mb-3 w-full rounded-lg border border-[#7F1D1D]/60 bg-[#111111] p-2 text-sm outline-none"
+                      />
+
+                      <div className="mb-3 flex justify-center gap-2">
+                        {[1, 2, 3, 4, 5].map((estrela) => (
+                          <FaStar
+                            key={estrela}
+                            onClick={() => setAvaliacao(estrela)}
+                            className={`cursor-pointer text-2xl transition hover:scale-110 ${
+                              estrela <= avaliacao
+                                ? "text-yellow-400"
+                                : "text-gray-500"
+                            }`}
+                          />
+                        ))}
+                      </div>
+
+                      <textarea
+                        value={comentario}
+                        onChange={(evento) =>
+                          setComentario(evento.target.value)
+                        }
+                        placeholder="Conte como foi sua experiência..."
+                        rows={3}
+                        className="w-full rounded-lg border border-[#7F1D1D]/60 bg-[#111111] p-2 text-sm outline-none"
+                      />
+                      <button
+                        onClick={() => cadastrarInteracao(servico.id)}
+                        className="mt-3 w-full rounded-lg bg-[#7F1D1D] py-2 font-semibold text-white transition hover:bg-red-800"
+                      >
+                        Enviar avaliação
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           ))}
         </div>
+
+        {servicosFiltrados.length === 0 && (
+          <div className="py-10 text-center">
+            <p className="text-lg text-gray-400">Nenhum serviço encontrado.</p>
+            <p className="mt-2 text-sm text-gray-500">
+              Tente pesquisar por outro nome ou grupo.
+            </p>
+          </div>
+        )}
 
         <div className="mt-8 flex justify-center">
           <button
@@ -266,6 +504,7 @@ function Servicos() {
                   className="w-full rounded-lg border border-[#7F1D1D]/60 bg-[#111111] p-3 text-white outline-none focus:border-[#7F1D1D]"
                 />
               </div>
+
               <div className="mb-4">
                 <label className="mb-2 px-1 block text-white">
                   Imagem (URL ou caminho)

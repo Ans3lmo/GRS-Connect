@@ -156,6 +156,13 @@
       "cliente": "Rafael Pereira",
       "comentario": "Corte de qualidade, ótimo espaço",
       "avaliacao": 5
+    },
+    {
+      "servicoId": "3",
+      "cliente": "Edécio",
+      "comentario": "bom. mas prefiro a barberia avenida",
+      "avaliacao": 3,
+      "id": "Yl8Im7pFSpA"
     }
   ],
   "$schema": "./node_modules/json-server/schema.json"
